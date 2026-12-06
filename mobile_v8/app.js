@@ -69,8 +69,14 @@
   function toPeerId(v) { v = String(v || "").trim(); return isCode(v) ? ID_PREFIX + v.toLowerCase() : v; }
   function fromPeerId(id) { return id && id.indexOf(ID_PREFIX) === 0 ? id.slice(ID_PREFIX.length) : (id || ""); }
   let roomCode = null;                                    // комната (код хоста) для ссылки
+  function keepTimerParams(qs) {        // ?min / ?end таймера встречи переходят в ссылку и в URL
+    qs = qs || new URLSearchParams(location.search);
+    let r = "";
+    ["min", "end"].forEach(function (k) { const v = qs.get(k); if (v && /^[0-9T:.\-+Z]{1,32}$/.test(v)) r += "&" + k + "=" + encodeURIComponent(v); });
+    return r;
+  }
   function updateRoomLink(id) {
-    el.roomLink.textContent = location.origin + location.pathname + "?room=" + encodeURIComponent(fromPeerId(id));
+    el.roomLink.textContent = location.origin + location.pathname + "?room=" + encodeURIComponent(fromPeerId(id)) + keepTimerParams();
   }
   function flagEmoji(code) {
     if (!code || code.length !== 2) return "";
@@ -749,6 +755,8 @@
     conn.on("open", function () {
       setChatEnabled(true);
       if (myGeo) conn.send({ type: "geo", geo: myGeo });
+      const el0 = window.VCTimer && window.VCTimer.elapsed();
+      if (el0 !== null && el0 !== undefined) conn.send({ type: "timer", elapsed: el0 });
     });
     conn.on("data", function (msg) {
       if (!msg || typeof msg !== "object") return;
@@ -756,6 +764,7 @@
         peerGeo = msg.geo; renderGeo();
         if (el.remoteLabel) el.remoteLabel.textContent = t.peer + " · " + formatGeo(peerGeo);
       }
+      if (msg.type === "timer" && window.VCTimer) window.VCTimer.sync(msg.elapsed);
       if (msg.type === "chat" && msg.text) appendChat(String(msg.text).slice(0, 500), false);
       if (msg.type === "file-meta" || msg.type === "file-chunk" || msg.type === "file-complete" || msg.type === "file-cancel") {
         handleFileData(msg);
@@ -808,6 +817,12 @@
       if (el.remoteVideoBtn) el.remoteVideoBtn.disabled = false;
       el.remoteVideo.style.visibility = remoteVideoVisible ? "visible" : "hidden";
       setStatus(t.connected, "ok");
+      if (window.VCTimer) {
+        const had = window.VCTimer.elapsed();
+        window.VCTimer.begin();
+        const el1 = window.VCTimer.elapsed();
+        if (had === null && el1 !== null && dataConn && dataConn.open) dataConn.send({ type: "timer", elapsed: el1 });
+      }
       applySenderBitrate();
       offerSavePeer(call.peer);   // ← сохранить контакт
     });
@@ -840,7 +855,7 @@
       roomCode = (fromUrl || localStorage.getItem("vc_myCode") || newCode()).toLowerCase();
       if (!fromUrl) localStorage.setItem("vc_myCode", roomCode);
       wantHost = toPeerId(roomCode);
-      if (!fromUrl || qs.get("call")) history.replaceState(null, "", location.pathname + "?room=" + roomCode + location.hash);
+      if (!fromUrl || qs.get("call")) history.replaceState(null, "", location.pathname + "?room=" + roomCode + keepTimerParams(qs) + location.hash);
     }
     await loadTurn();
     connectPeer(wantHost, callTo, 0);

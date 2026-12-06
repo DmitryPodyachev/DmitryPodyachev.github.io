@@ -850,3 +850,32 @@ body.fs-fake-open { overflow: hidden; }
 .diag-dialog li span { color: #a9b2c3; }
 .diag-hint { font-size: 0.8rem; color: #a9b2c3; }
 .diag-actions { text-align: right; }
+
+/* Meeting timer (?min=30 / ?end=15:30) */
+.call-timer {
+  --ct: var(--ok);
+  display: flex; align-items: center; gap: 10px;
+  padding: 8px 12px; margin-bottom: 8px;
+  background: var(--card); border: 1px solid var(--border); border-radius: var(--radius);
+  font-size: 0.92rem; font-variant-numeric: tabular-nums;
+}
+.call-timer.idle { --ct: var(--muted); color: var(--muted); }
+.call-timer.warn { --ct: #f59e0b; border-color: rgba(245, 158, 11, 0.6); color: #fbbf24; animation: ct-pulse 1.6s ease-in-out infinite; }
+.call-timer.over { --ct: var(--danger); border-color: rgba(239, 68, 68, 0.6); color: var(--err); }
+.ct-track { flex: 0 0 34%; height: 8px; border-radius: 4px; background: var(--border); overflow: hidden; }
+.ct-fill { display: block; height: 100%; width: 100%; background: var(--ct); transition: width 1s linear, background 0.3s; }
+.ct-text { flex: 1; min-width: 0; }
+.ct-badge:empty { display: none; }
+.ct-badge {
+  position: absolute; top: 8px; left: 8px; z-index: 3;
+  padding: 2px 8px; border-radius: 10px; font-size: 0.85rem; font-variant-numeric: tabular-nums;
+  background: rgba(0, 0, 0, 0.55); color: #fff;
+}
+.ct-badge.warn { background: rgba(245, 158, 11, 0.9); color: #111; }
+.ct-badge.over { background: rgba(239, 68, 68, 0.9); }
+@keyframes ct-pulse { 50% { box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.25); } }
+@media (max-width: 560px) {
+  .call-timer { flex-direction: column; align-items: stretch; gap: 6px; }
+  .ct-track { flex-basis: auto; }
+}
+@media (prefers-reduced-motion: reduce) { .call-timer.warn { animation: none; } .ct-fill { transition: none; } }
